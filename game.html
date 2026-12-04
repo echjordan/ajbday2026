@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road to 40</title>
+<style>
+  :root { --red:#e8262b; --blue:#1f5fe0; --yellow:#ffd21f; --ink:#151515; --white:#fff; }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; margin: 0; }
+  body {
+    background: var(--blue);
+    color: var(--ink);
+    font-family: "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 1rem; padding: 1.2rem 1rem 2rem;
+  }
+  h1 {
+    margin: 0; font-size: clamp(2rem, 7vw, 3.4rem); color: var(--ink);
+    background: var(--yellow); border: 4px solid var(--ink); border-radius: 18px;
+    padding: 0.15em 0.7em; box-shadow: 6px 6px 0 var(--ink); transform: rotate(-1.5deg);
+  }
+  .wrap {
+    position: relative; width: 100%; max-width: 900px;
+    border: 5px solid var(--ink); border-radius: 14px; overflow: hidden;
+    box-shadow: 10px 10px 0 var(--red); background: var(--yellow); touch-action: manipulation;
+  }
+  canvas { display: block; width: 100%; height: auto; }
+  .overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(21, 21, 21, 0.45); padding: 1rem;
+  }
+  .overlay[hidden] { display: none; }
+  .card {
+    background: var(--white); border: 5px solid var(--ink); border-radius: 16px;
+    padding: 1rem 1.2rem 1.1rem; text-align: center; max-width: min(86%, 430px);
+    box-shadow: 8px 8px 0 var(--red); transform: rotate(-1deg);
+  }
+  .card h2 { margin: 0 0 0.4rem; font-size: clamp(1.3rem, 4.5vw, 1.8rem); }
+  .card p { margin: 0.4rem 0 0; }
+  .card .hint { font-size: 1rem; color: var(--white); background: var(--blue); border-radius: 999px; padding: 0.25em 0.9em; display: inline-block; margin-top: 0.7rem; }
+  .photo { background: #eee; border: 4px solid var(--ink); border-radius: 8px; overflow: hidden; margin-top: 0.4rem; }
+  .photo img { display: block; width: 100%; max-height: 44vh; object-fit: cover; }
+  .ph { padding: 2rem 1rem; font-size: 3rem; background: var(--yellow); }
+  .ph small { display: block; font-size: 0.9rem; margin-top: 0.4rem; }
+  .note { margin: 0; color: var(--white); text-align: center; max-width: 640px; }
+  @media (prefers-reduced-motion: reduce) { .card { transform: none; } }
+</style>
+</head>
+<body>
+<h1>Road to 40</h1>
+
+<div class="wrap" id="wrap">
+  <canvas id="game" width="900" height="420" aria-label="Running game. Press space to jump."></canvas>
+
+  <div class="overlay" id="title">
+    <div class="card">
+      <h2>Ready to run?</h2>
+      <p>Press <b>SPACE</b> (or tap) to jump the bumps.</p>
+      <p>Stop at each gate for a memory.</p>
+      <span class="hint">Press SPACE to start</span>
+    </div>
+  </div>
+
+  <div class="overlay" id="modal" hidden>
+    <div class="card">
+      <h2 id="mTitle"></h2>
+      <div class="photo" id="mPhoto"><img id="mImg" alt=""></div>
+      <p id="mCaption"></p>
+      <span class="hint">Press SPACE to keep going</span>
+    </div>
+  </div>
+</div>
+<p class="note">Spacebar or tap to jump. Bumps only slow you down, and you can't lose.</p>
+
+<script>
+  // ---- YOUR MILESTONES ----------------------------------------------------
+  // age: when it happens (between 21 and 38). photo: image in your "photos"
+  // folder. caption is optional. If a photo is missing, a placeholder shows.
+  const milestones = [
+    { age: 22, title: "Dancing",              emoji: "💃", photo: "photos/dancing.jpg",  caption: "" },
+    { age: 25, title: "Getting married",      emoji: "💍", photo: "photos/married.jpg",  caption: "" },
+    { age: 28, title: "Building",             emoji: "🏗️", photo: "photos/building.jpg", caption: "" },
+    { age: 30, title: "Becoming a parent",    emoji: "👶", photo: "photos/parent1.jpg",  caption: "" },
+    { age: 33, title: "Parent, again!",       emoji: "🍼", photo: "photos/parent2.jpg",  caption: "" },
+    { age: 36, title: "Moving to the 'burbs", emoji: "🏡", photo: "photos/burbs.jpg",    caption: "" }
+  ];
+  // -------------------------------------------------------------------------
+
+  const START_AGE = 20, MAX_AGE = 38, FINISH_AGE = 40;
+  const PX_PER_YEAR = 600, SPEED = 280, JUMP = 640, GRAV = 1900;
+  const W = 900, H = 420, GROUND = 330, PX = 150;
+  const RED = "#e8262b", BLUE = "#1f5fe0", YEL = "#ffd21f", INK = "#151515";
+
+  const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+  const titleEl = document.getElementById("title"), modalEl = document.getElementById("modal");
+  const mTitle = document.getElementById("mTitle"), mCaption = document.getElementById("mCaption");
+  const mPhoto = document.getElementById("mPhoto"), mImg = document.getElementById("mImg");
+
+  milestones.forEach(m => { m.pos = (m.age - START_AGE) * PX_PER_YEAR; });
+
+  let state = "title", d = 0, t = 0, y = 0, vy = 0, stumble = 0;
+  let obstacles = [], nextObs = 700, reached = new Set();
+  let msgUntil = 0, shown38 = false, modalReadyAt = 0;
+
+  const ageNow = () => Math.min(MAX_AGE, Math.floor(START_AGE + d / PX_PER_YEAR));
+  const nearMilestone = x => milestones.some(m => x > m.pos - 350 && x < m.pos + 250);
+  const rr = (x, yy, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, yy, w, h, r); };
+  const box = (x, yy, w, h, r, fill) => { rr(x, yy, w, h, r); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); };
+
+  function openModal(m) {
+    state = "modal"; y = 0; vy = 0; stumble = 0;
+    modalReadyAt = performance.now() + 700;
+    mTitle.textContent = "Age " + m.age + ": " + m.title;
+    mCaption.textContent = m.caption || "";
+    mPhoto.querySelectorAll(".ph").forEach(n => n.remove());
+    mImg.style.display = "block";
+    mImg.onerror = () => {
+      mImg.style.display = "none";
+      const ph = document.createElement("div");
+      ph.className = "ph";
+      ph.innerHTML = m.emoji + "<small>Add a photo: " + m.photo + "</small>";
+      mPhoto.appendChild(ph);
+    };
+    mImg.alt = m.title;
+    mImg.src = m.photo;
+    modalEl.hidden = false;
+  }
+
+  function act() {
+    if (state === "title") { state = "run"; titleEl.hidden = true; }
+    else if (state === "run") { if (y === 0) vy = JUMP; }
+    else if (state === "modal" && performance.now() > modalReadyAt) { modalEl.hidden = true; state = "run"; }
+  }
+  addEventListener("keydown", e => {
+    if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); if (!e.repeat) act(); }
+  });
+  document.getElementById("wrap").addEventListener("pointerdown", act);
+
+  function update(dt) {
+    t += dt;
+    if (state !== "run") return;
+    d += SPEED * (stumble > 0 ? 0.35 : 1) * dt;
+    if (stumble > 0) stumble -= dt;
+    if (y > 0 || vy > 0) { vy -= GRAV * dt; y += vy * dt; if (y <= 0) { y = 0; vy = 0; } }
+
+    while (nextObs < d + W + 200) {
+      if (!nearMilestone(nextObs)) obstacles.push({ x: nextObs, w: 34, h: Math.random() < 0.35 ? 52 : 34, hit: false });
+      nextObs += 420 + Math.random() * 400;
+    }
+    obstacles = obstacles.filter(o => o.x > d - 200);
+    for (const o of obstacles) {
+      if (o.hit) continue;
+      const sx = PX + (o.x - d);
+      if (PX + 14 > sx && PX - 14 < sx + o.w && y < o.h - 6) { o.hit = true; stumble = 0.9; }
+    }
+    for (const m of milestones) {
+      if (!reached.has(m) && d >= m.pos) { reached.add(m); openModal(m); break; }
+    }
+    if (!shown38 && d >= (MAX_AGE - START_AGE) * PX_PER_YEAR) { shown38 = true; msgUntil = t + 5; }
+  }
+
+  function drawBackground() {
+    ctx.lineWidth = 4; ctx.strokeStyle = INK;
+    ctx.fillStyle = YEL; ctx.fillRect(0, 0, W, H);
+    ctx.beginPath(); ctx.arc(790, 90, 46, 0, 7); ctx.fillStyle = RED; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff";
+    for (let i = 0; i < 5; i++) {
+      const x = ((i * 300 - d * 0.1) % 1500 + 1500) % 1500 - 150, cy = 70 + (i % 3) * 38;
+      ctx.beginPath(); ctx.arc(x, cy, 22, 0, 7); ctx.arc(x + 28, cy - 8, 28, 0, 7); ctx.arc(x + 60, cy, 22, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = BLUE;
+    for (let i = 0; i < 8; i++) {
+      const x = ((i * 240 - d * 0.25) % 1920 + 1920) % 1920 - 160, r = 110 + (i % 3) * 35;
+      ctx.beginPath(); ctx.arc(x, GROUND, r, Math.PI, 0); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = "#2b2b2b"; ctx.fillRect(0, GROUND, W, H - GROUND);
+    for (let x = -((d % 80) + 80); x < W; x += 40) {
+      ctx.fillStyle = (Math.round((x + d - (d % 40)) / 40) % 2 === 0) ? RED : "#fff";
+      ctx.fillRect(x, GROUND, 40, 12);
+    }
+    ctx.fillStyle = "#fff";
+    for (let x = -(d % 90); x < W; x += 90) ctx.fillRect(x, GROUND + 58, 46, 6);
+    ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
+  }
+
+  function drawGates() {
+    ctx.lineWidth = 4; ctx.strokeStyle = INK;
+    milestones.forEach((m, i) => {
+      const sx = PX + (m.pos - d);
+      if (sx < -150 || sx > W + 150) return;
+      ctx.fillStyle = INK; ctx.fillRect(sx - 80, GROUND - 190, 10, 190); ctx.fillRect(sx + 70, GROUND - 190, 10, 190);
+      box(sx - 100, GROUND - 200, 200, 46, 10, i % 2 ? BLUE : RED);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 16px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(m.emoji + " " + m.title, sx, GROUND - 177);
+    });
+  }
+
+  function drawFinish() {
+    if (d < (MAX_AGE - START_AGE) * PX_PER_YEAR) return;
+    const fx = PX + 560 + Math.sin(t * 1.6) * 28;
+    ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.fillStyle = INK;
+    ctx.fillRect(fx, GROUND - 190, 8, 190);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+      ctx.fillStyle = (r + c) % 2 ? INK : "#fff"; ctx.fillRect(fx + 8 + c * 14, GROUND - 190 + r * 14, 14, 14);
+    }
+    ctx.fillStyle = RED; ctx.font = "bold 26px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("40", fx + 50, GROUND - 200);
+  }
+
+  function drawObstacles() {
+    ctx.lineWidth = 4; ctx.strokeStyle = INK;
+    for (const o of obstacles) {
+      const sx = PX + (o.x - d);
+      if (sx < -60 || sx > W + 60) continue;
+      ctx.globalAlpha = o.hit ? 0.45 : 1;
+      box(sx, GROUND - o.h, o.w, o.h, 6, o.h > 40 ? BLUE : RED);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawPlayer() {
+    const fy = GROUND - y, run = state === "run" && y === 0;
+    const sw = run ? Math.sin(t * 16) * 10 : (y > 0 ? 8 : 0);
+    ctx.lineWidth = 3; ctx.strokeStyle = INK;
+    ctx.globalAlpha = stumble > 0 && Math.floor(t * 20) % 2 ? 0.4 : 1;
+    ctx.fillStyle = INK;
+    ctx.fillRect(PX - 9 + sw, fy - 18, 8, 18); ctx.fillRect(PX + 1 - sw, fy - 18, 8, 18);
+    box(PX - 15, fy - 52, 30, 36, 8, BLUE);
+    ctx.beginPath(); ctx.arc(PX, fy - 66, 14, 0, 7); ctx.fillStyle = "#f7c59f"; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(PX, fy - 68, 14, Math.PI, 0); ctx.fillStyle = ageNow() >= 34 ? "#d9d9d9" : INK; ctx.fill();
+    ctx.fillStyle = INK; ctx.fillRect(PX + 4, fy - 68, 3, 5);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawHUD() {
+    ctx.lineWidth = 4; ctx.strokeStyle = INK;
+    box(16, 14, 150, 46, 23, BLUE);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 26px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("Age " + ageNow(), 91, 38);
+    const bx = 200, bw = 640, by = 28, bh = 18, span = FINISH_AGE - START_AGE;
+    box(bx, by, bw, bh, 9, "#fff");
+    const ca = Math.min(MAX_AGE, START_AGE + d / PX_PER_YEAR);
+    ctx.fillStyle = RED; rr(bx, by, Math.max(14, bw * (ca - START_AGE) / span), bh, 9); ctx.fill(); ctx.stroke();
+    milestones.forEach(m => {
+      ctx.beginPath(); ctx.arc(bx + bw * (m.age - START_AGE) / span, by + bh / 2, 8, 0, 7);
+      ctx.fillStyle = reached.has(m) ? YEL : "#fff"; ctx.fill(); ctx.stroke();
+    });
+    ctx.fillStyle = INK; ctx.font = "bold 16px Arial"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("40", bx + bw + 8, by + 15);
+    if (t < msgUntil) {
+      box(W / 2 - 250, 90, 500, 54, 27, "#fff");
+      ctx.fillStyle = INK; ctx.font = "bold 20px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("Still 38. The finish line keeps moving!", W / 2, 118);
+    }
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000); last = now;
+    update(dt);
+    drawBackground(); drawGates(); drawFinish(); drawObstacles(); drawPlayer(); drawHUD();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
