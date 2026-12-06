@@ -118,13 +118,6 @@
     mCaption.textContent = m.caption || "";
     mPhoto.querySelectorAll(".ph").forEach(n => n.remove());
     mImg.style.display = "block";
-    // mImg.onerror = () => {
-    //   mImg.style.display = "none";
-    //   const ph = document.createElement("div");
-    //   ph.className = "ph";
-    //   ph.innerHTML = m.emoji + "<small>Add a photo: " + m.photo + "</small>";
-    //   mPhoto.appendChild(ph);
-    // };
     mImg.alt = m.title;
     mImg.src = m.photo;
     modalEl.hidden = false;
