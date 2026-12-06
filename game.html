@@ -40,7 +40,7 @@
   .card p { margin: 0.4rem 0 0; }
   .card .hint { font-size: 1rem; color: var(--white); background: var(--blue); border-radius: 999px; padding: 0.25em 0.9em; display: inline-block; margin-top: 0.7rem; }
   .photo { background: #eee; border: 4px solid var(--ink); border-radius: 8px; overflow: hidden; margin-top: 0.4rem; }
-  .photo img { display: block; width: 100%; max-height: 44vh; object-fit: cover; }
+  .photo img { display: block; width: 100%; max-height: 27vh; object-fit: scale-down; }
   .ph { padding: 2rem 1rem; font-size: 3rem; background: var(--yellow); }
   .ph small { display: block; font-size: 0.9rem; margin-top: 0.4rem; }
   .note { margin: 0; color: var(--white); text-align: center; max-width: 640px; }
@@ -48,15 +48,15 @@
 </style>
 </head>
 <body>
-<h1>Road to 40</h1>
+<h1>Andrew is 38!!</h1>
 
 <div class="wrap" id="wrap">
   <canvas id="game" width="900" height="420" aria-label="Running game. Press space to jump."></canvas>
 
   <div class="overlay" id="title">
     <div class="card">
-      <h2>Ready to run?</h2>
-      <p>Press <b>SPACE</b> (or tap) to jump the bumps.</p>
+      <h2>Ready?</h2>
+      <p>Jump life's obstacles (they'll only slow you down there's no stopping you)</p>
       <p>Stop at each gate for a memory.</p>
       <span class="hint">Press SPACE to start</span>
     </div>
@@ -71,23 +71,26 @@
     </div>
   </div>
 </div>
-<p class="note">Spacebar or tap to jump. Bumps only slow you down, and you can't lose.</p>
+<!-- <p class="note">Spacebar or tap to jump. What glories await on this side of 40??</p> -->
 
 <script>
   // ---- YOUR MILESTONES ----------------------------------------------------
-  // age: when it happens (between 21 and 38). photo: image in your "photos"
-  // folder. caption is optional. If a photo is missing, a placeholder shows.
   const milestones = [
-    { age: 22, title: "Dancing",              emoji: "💃", photo: "photos/dancing.jpg",  caption: "" },
-    { age: 25, title: "Getting married",      emoji: "💍", photo: "photos/married.jpg",  caption: "" },
-    { age: 28, title: "Building",             emoji: "🏗️", photo: "photos/building.jpg", caption: "" },
-    { age: 30, title: "Becoming a parent",    emoji: "👶", photo: "photos/parent1.jpg",  caption: "" },
-    { age: 33, title: "Parent, again!",       emoji: "🍼", photo: "photos/parent2.jpg",  caption: "" },
-    { age: 36, title: "Moving to the 'burbs", emoji: "🏡", photo: "photos/burbs.jpg",    caption: "" }
+    { age: 0, title: "A star is born", emoji: "🌠", photo: "photos/babyaj.jpg", caption: "Baby blues on the keys!"},
+    { age: 5, title: "Big brother", emoji: "🚼", photo: "photos/bigbro.jpg", caption: "A new era of siblinghood"},
+    { age: 12, title: "Scout's honor!", emoji: "🦅", photo: "photos/boyscout.jpg", caption: "A childhood of gaming, paintball, and dutiful scouting"},
+    { age: 18, title: "College kid", emoji: "🪩", photo: "photos/rave.jpeg", caption: "Lax, YOLO, PLUR, etc. as they say"},
+    { age: 21, title: "SF Local", emoji: "👨‍🍳", photo: "photos/bikes.jpeg",  caption: "Bikes and IPOs, baby." },
+    { age: 30, title: "Put a ring on it!", emoji: "💍", photo: "photos/married.jpg",  caption: "A gorgeous day on the Newport Bay" },
+    { age: 31, title: "Cook n gather", emoji: "👨‍🍳", photo: "photos/cooking.jpg",  caption: "The community hungers! AJ delivers!" },
+    { age: 34, title: "Build giant iceberg", emoji: "🧊", photo: "photos/building.jpg", caption: "Full (Titanic')Send" },
+    { age: 35, title: "Become a parent", emoji: "👶", photo: "photos/parent1.jpg",  caption: "Angel #1 has arrived!" },
+    { age: 36, title: "Move to the 'burbs", emoji: "🏡", photo: "photos/burbs.jpg",    caption: "Suburban Paradise!" },
+    { age: 37, title: "Become a parent x2!", emoji: "🍼", photo: "photos/parent2.jpg",  caption: "So good we did it again!" },
   ];
   // -------------------------------------------------------------------------
 
-  const START_AGE = 20, MAX_AGE = 38, FINISH_AGE = 40;
+  const START_AGE = 0, MAX_AGE = 38, FINISH_AGE = 40;
   const PX_PER_YEAR = 600, SPEED = 280, JUMP = 640, GRAV = 1900;
   const W = 900, H = 420, GROUND = 330, PX = 150;
   const RED = "#e8262b", BLUE = "#1f5fe0", YEL = "#ffd21f", INK = "#151515";
@@ -115,13 +118,13 @@
     mCaption.textContent = m.caption || "";
     mPhoto.querySelectorAll(".ph").forEach(n => n.remove());
     mImg.style.display = "block";
-    mImg.onerror = () => {
-      mImg.style.display = "none";
-      const ph = document.createElement("div");
-      ph.className = "ph";
-      ph.innerHTML = m.emoji + "<small>Add a photo: " + m.photo + "</small>";
-      mPhoto.appendChild(ph);
-    };
+    // mImg.onerror = () => {
+    //   mImg.style.display = "none";
+    //   const ph = document.createElement("div");
+    //   ph.className = "ph";
+    //   ph.innerHTML = m.emoji + "<small>Add a photo: " + m.photo + "</small>";
+    //   mPhoto.appendChild(ph);
+    // };
     mImg.alt = m.title;
     mImg.src = m.photo;
     modalEl.hidden = false;
@@ -228,7 +231,7 @@
     ctx.fillRect(PX - 9 + sw, fy - 18, 8, 18); ctx.fillRect(PX + 1 - sw, fy - 18, 8, 18);
     box(PX - 15, fy - 52, 30, 36, 8, BLUE);
     ctx.beginPath(); ctx.arc(PX, fy - 66, 14, 0, 7); ctx.fillStyle = "#f7c59f"; ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(PX, fy - 68, 14, Math.PI, 0); ctx.fillStyle = ageNow() >= 34 ? "#d9d9d9" : INK; ctx.fill();
+    ctx.beginPath(); ctx.arc(PX, fy - 68, 14, Math.PI, 0); ctx.fillStyle = ageNow() >= 25 ? "" : INK; ctx.fill();
     ctx.fillStyle = INK; ctx.fillRect(PX + 4, fy - 68, 3, 5);
     ctx.globalAlpha = 1;
   }
@@ -251,7 +254,7 @@
     if (t < msgUntil) {
       box(W / 2 - 250, 90, 500, 54, 27, "#fff");
       ctx.fillStyle = INK; ctx.font = "bold 20px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("Still 38. The finish line keeps moving!", W / 2, 118);
+      ctx.fillText("Is he chasing 40 or is 40 chasing him?!", W / 2, 118);
     }
   }
 
